@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>পাবলিক সার্ভিস - ট্রান্সপোর্ট</title>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+    <style>
+        :root { --primary: #28a745; --secondary: #007bff; --dark: #333; }
+        body { font-family: Arial, sans-serif; background: #f4f4f4; margin: 0; padding: 15px; }
+        .container { max-width: 450px; margin: auto; background: white; border-radius: 10px; box-shadow: 0 0 15px rgba(0,0,0,0.1); overflow: hidden; }
+        .header { background: var(--primary); color: white; padding: 15px; text-align: center; }
+        .content { padding: 20px; }
+        button { width: 100%; padding: 12px; margin: 10px 0; border: none; border-radius: 5px; color: white; font-weight: bold; cursor: pointer; }
+        input, select { width: 100%; padding: 12px; margin: 10px 0; border: 1px solid #ddd; border-radius: 5px; box-sizing: border-box; }
+        .hidden { display: none; }
+        .card { border: 1px solid #eee; padding: 10px; margin: 10px 0; border-left: 5px solid var(--primary); }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="header"><h2>পাবলিক সার্ভিস</h2></div>
+    <div class="content">
+        <div id="menu">
+            <button onclick="nav('cust')" style="background: var(--primary);">আমি যাত্রী (বুকিং)</button>
+            <button onclick="nav('d-login')" style="background: var(--secondary);">আমি ড্রাইভার (ভাড়া)</button>
+            <button onclick="nav('a-login')" style="background: var(--dark);">অ্যাডমিন লগইন</button>
+            <p style="text-align:center">হেল্পলাইন: <a href="https://wa.me/916289071110">6289071110</a></p>
+        </div>
+
+        <div id="cust" class="hidden">
+            <input type="text" id="cname" placeholder="আপনার নাম">
+            <input type="text" id="cphone" placeholder="ফোন নম্বর">
+            <input type="text" id="cloc" placeholder="কোথায় আছেন?">
+            <select id="ctype"><option>অটো</option><option>টোটো</option><option>কার</option></select>
+            <button onclick="saveBooking()" style="background: var(--primary);">বুকিং পাঠান</button>
+            <button onclick="nav('menu')" style="background: #999;">ফিরে যান</button>
+        </div>
+
+        <div id="d-login" class="hidden">
+            <input type="text" id="dphone" placeholder="ড্রাইভার ফোন নম্বর">
+            <button onclick="authDriver()" style="background: var(--secondary);">লগইন</button>
+            <button onclick="nav('menu')" style="background: #999;">ফিরে যান</button>
+        </div>
+
+        <div id="d-view" class="hidden">
+            <h4>নতুন ভাড়ার তালিকা:</h4>
+            <div id="list"></div>
+            <button onclick="nav('menu')" style="background: red;">লগ আউট</button>
+        </div>
+
+        <div id="a-login" class="hidden">
+            <p>User: jayantakirtania410@gmail.com</p>
+            <input type="password" id="apass" placeholder="পাসওয়ার্ড">
+            <button onclick="authAdmin()" style="background: var(--dark);">প্রবেশ</button>
+            <button onclick="nav('menu')" style="background: #999;">ফিরে যান</button>
+        </div>
+
+        <div id="a-dash" class="hidden">
+            <input type="text" id="target" placeholder="ড্রাইভার নম্বর">
+            <button onclick="setDriver(true)" style="background: var(--primary);">একটিভ করুন</button>
+            <button onclick="setDriver(false)" style="background: orange;">ব্লক করুন</button>
+            <button onclick="nav('menu')" style="background: #333;">লগ আউট</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // আপনার স্ক্রিনশট থেকে নেওয়া কনফিগ
+    const firebaseConfig = {
+        apiKey: "AIzaSyAsm8u_mH_rX0hQ7L6lS2l_N3u7Z9j9f0", // স্ক্রিনশট অনুযায়ী
+        authDomain: "public-service-11054.firebaseapp.com",
+        databaseURL: "https://public-service-11054-default-rtdb.firebaseio.com",
+        projectId: "public-service-11054",
+        storageBucket: "public-service-11054.appspot.com",
+        appId: "1:318536830737:web:96e838e46973e758778f8c" // স্ক্রিনশট অনুযায়ী
+    };
+    
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+
+    function nav(id) {
+        document.querySelectorAll('.content > div').forEach(d => d.classList.add('hidden'));
+        document.getElementById(id).classList.remove('hidden');
+    }
+
+    function saveBooking() {
+        const name = document.getElementById('cname').value;
+        const phone = document.getElementById('cphone').value;
+        const loc = document.getElementById('cloc').value;
+        const type = document.getElementById('ctype').value;
+        if(name && phone && loc) {
+            db.ref('leads/').push({ name, phone, loc, type });
+            alert("বুকিং পাঠানো হয়েছে!"); nav('menu');
+        }
+    }
+
+    function authDriver() {
+        const p = document.getElementById('dphone').value;
+        db.ref('drivers/' + p).once('value', s => {
+            if(s.val() && s.val().active) { nav('d-view'); loadLeads(); }
+            else alert("আপনার আইডি ব্লক। মালিকের সাথে যোগাযোগ করুন।");
+        });
+    }
+
+    function loadLeads() {
+        db.ref('leads/').on('value', s => {
+            const l = document.getElementById('list'); l.innerHTML = "";
+            s.forEach(c => {
+                const v = c.val();
+                l.innerHTML += `<div class="card"><b>${v.type}</b><br>নাম: ${v.name}<br>ফোন: <a href="tel:${v.phone}">${v.phone}</a><br>ঠিকানা: ${v.loc}</div>`;
+            });
+        });
+    }
+
+    function authAdmin() {
+        if(document.getElementById('apass').value === "787648255") nav('a-dash');
+        else alert("ভুল পাসওয়ার্ড");
+    }
+
+    function setDriver(st) {
+        const p = document.getElementById('target').value;
+        if(p) { db.ref('drivers/' + p).set({ active: st }); alert("আপডেট হয়েছে"); }
+    }
+</script>
+</body>
+</html>
